@@ -94,12 +94,13 @@ setTimeout(function(){if(!window.__adm)m.innerHTML="Could not load Firebase. Che
 </script>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-import{getAuth,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import{getAuth,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,sendPasswordResetEmail,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import{getFirestore,doc,getDoc,setDoc,updateDoc,deleteDoc,collection,onSnapshot,writeBatch}from"https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyCiejOPNqtM5_yo4b70oSIwq83y-ZsdMSU",authDomain:"c-progarmin.firebaseapp.com",projectId:"c-progarmin",storageBucket:"c-progarmin.firebasestorage.app",messagingSenderId:"226410285609",appId:"1:226410285609:web:b6258a68d1eea824136a38"});
 const auth=getAuth(app),db=getFirestore(app);window.__adm=1;
 const $=s=>document.querySelector(s),esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const D={users:[],posts:[],comments:[],likes:[],stories:[],follows:[],logs:[],exams:[],results:[],asg:[],subs:[]};
+const D={users:[],posts:[],comments:[],likes:[],stories:[],follows:[],logs:[],exams:[],results:[],asg:[],subs:[],priv:[]};
+const pv=u=>{const p=D.priv.find(x=>x.id===u.uid)||{};return{email:p.email||"",phone:p.phone||u.phone||""}};
 let me=null,subs=[],view="dash",st={q:"",f:"all",s:"new",pg:0,ct:"posts"},raf;
 const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return !t?"":m<1?"just now":m<60?m+"m ago":m<1440?Math.floor(m/60)+"h ago":Math.floor(m/1440)+"d ago"};
 const snip=(t,n=140)=>{t=String(t||"");return t.length>n?t.slice(0,n)+"…":t};
@@ -126,7 +127,7 @@ const bars=list=>{const ds=days14(),c=ds.map(d=>list.filter(x=>x.ts>=d&&x.ts<d+8
 const empty=t=>`<div class="empty">${t}</div>`;
 const fill=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>V[view]&&V[view].fill())};
 function start(){stop();const L=(n,k,mp)=>subs.push(onSnapshot(collection(db,n),sn=>{D[k]=sn.docs.map(d=>mp?mp(d):Object.assign({id:d.id},d.data()));fill()},e=>toast("Cannot read "+n+" ("+e.code+"). Publish the new Firestore rules.",1)));
- L("users","users",d=>Object.assign({},d.data(),{uid:d.id}));["posts","comments","likes","stories","follows"].forEach(n=>L(n,n));L("adminLogs","logs");L("exams","exams");L("examResults","results");L("assignments","asg");L("submissions","subs")}
+ L("users","users",d=>Object.assign({},d.data(),{uid:d.id}));["posts","comments","likes","stories","follows"].forEach(n=>L(n,n));L("adminLogs","logs");L("exams","exams");L("examResults","results");L("assignments","asg");L("submissions","subs");L("userPrivate","priv")}
 function stop(){subs.forEach(f=>f());subs=[]}
 /* ---------- views ---------- */
 const V={
@@ -143,8 +144,8 @@ users:{t:"Users",shell:()=>`<div class="tools"><input id="q" placeholder="Search
  fill(){const q=st.q.toLowerCase(),fc=fcounts();let r=D.users.filter(u=>(!q||(u.name||"").toLowerCase().includes(q)||(u.id||"").toLowerCase().includes(q))&&(st.f==="all"||(st.f==="susp"?u.suspended:st.f==="private"?u.vis==="private":u.vis!=="private"&&!u.suspended)));
   r.sort({new:(a,b)=>(b.ts||0)-(a.ts||0),xp:(a,b)=>(b.x||0)-(a.x||0),days:(a,b)=>(b.d||0)-(a.d||0),name:(a,b)=>(a.name||"").localeCompare(b.name||"")}[st.s]);
   const pages=Math.max(1,Math.ceil(r.length/15));st.pg=Math.min(st.pg,pages-1);const pg=r.slice(st.pg*15,st.pg*15+15);
-  $("#body").innerHTML=(pg.length?pg.map(u=>`<div class="row">${av(u)}<div class="grow"><b>${esc(u.name||u.id)}</b> ${u.suspended?'<span class="chip bad">Suspended</span>':'<span class="chip ok">Active</span>'}<br><small>@${esc(u.id)} · joined ${u.ts?new Date(u.ts).toLocaleDateString():"?"}${u.phone?" · 📱 "+esc(u.phone):" · no mobile yet"}</small><br><span class="chip">${u.d||0}/60 days</span><span class="chip">${u.x||0} XP</span><span class="chip">${u.ax||0} assign XP</span><span class="chip">${fc.a[u.id]||0} followers</span><span class="chip">${fc.b[u.id]||0} following</span><span class="chip">${u.vis==="private"?"Private":"Public"}</span></div>
-  <div class="acts"><button class="btn sm" data-a="view" data-u="${esc(u.uid)}">View</button><button class="btn sm ${u.suspended?"":"dg"}" data-a="susp" data-u="${esc(u.uid)}">${u.suspended?"Restore":"Suspend"}</button><button class="btn sm" data-a="edituser" data-u="${esc(u.uid)}">Edit</button><button class="btn sm" data-a="reset" data-u="${esc(u.uid)}">Reset progress</button></div></div>`).join(""):empty("No users match"))+
+  $("#body").innerHTML=(pg.length?pg.map(u=>`<div class="row">${av(u)}<div class="grow"><b>${esc(u.name||u.id)}</b> ${u.suspended?'<span class="chip bad">Suspended</span>':'<span class="chip ok">Active</span>'}<br><small>@${esc(u.id)} · joined ${u.ts?new Date(u.ts).toLocaleDateString():"?"}${pv(u).phone?" · 📱 "+esc(pv(u).phone):" · no mobile yet"}</small><br><small>✉️ ${esc(pv(u).email||"no email saved yet")}</small><br><span class="chip">${u.d||0}/60 days</span><span class="chip">${u.x||0} XP</span><span class="chip">${u.ax||0} assign XP</span><span class="chip">${fc.a[u.id]||0} followers</span><span class="chip">${fc.b[u.id]||0} following</span><span class="chip">${u.vis==="private"?"Private":"Public"}</span></div>
+  <div class="acts"><button class="btn sm" data-a="view" data-u="${esc(u.uid)}">View</button><button class="btn sm ${u.suspended?"":"dg"}" data-a="susp" data-u="${esc(u.uid)}">${u.suspended?"Restore":"Suspend"}</button><button class="btn sm" data-a="edituser" data-u="${esc(u.uid)}">Edit</button><button class="btn sm" data-a="reset" data-u="${esc(u.uid)}">Reset progress</button><button class="btn sm" data-a="pwreset" data-u="${esc(u.uid)}">Reset password</button></div></div>`).join(""):empty("No users match"))+
   `<div class="pg"><button class="btn sm" data-a="pg" data-d="-1" ${st.pg?"":"disabled"}>← Prev</button><span>Page ${st.pg+1} of ${pages} · ${r.length} users</span><button class="btn sm" data-a="pg" data-d="1" ${st.pg<pages-1?"":"disabled"}>Next →</button></div>`}},
 comm:{t:"Community",shell:()=>`<div class="tabs">${[["posts","Posts"],["comments","Comments"],["stories","Stories"]].map(t=>`<button data-a="ct" data-v="${t[0]}" class="${st.ct===t[0]?"on":""}">${t[1]}</button>`).join("")}</div><div class="tools"><input id="q" placeholder="Search text or @id" value="${esc(st.q)}"></div><div class="tools" id="bulk" hidden><span class="chip" id="bc"></span><button class="btn sm dg" data-a="delsel">Delete selected</button><button class="btn sm" data-a="clrsel">Clear</button></div><div id="body"></div>`,
  bind(){$("#q").oninput=e=>{st.q=e.target.value;fill()}},
@@ -177,7 +178,7 @@ async function pvInit(){if(!$("#pvs1"))return;let st={nopaste:false,onephone:fal
 /* ---------- actions ---------- */
 const A={
  view(d){const u=byUid(d.u);if(!u)return;const fc=fcounts(),P=D.posts.filter(p=>p.uid===u.uid||p.h===u.id).sort((a,b)=>b.ts-a.ts).slice(0,10);
-  $("#sheet").innerHTML=`<div class="sbox"><div class="row" style="border:0;padding:0;background:none">${av(u)}<div class="grow"><b>${esc(u.name||u.id)}</b><br><small>@${esc(u.id)}${u.phone?" · 📱 "+esc(u.phone):""}</small></div><button class="btn sm" id="sx">✕</button></div>
+  $("#sheet").innerHTML=`<div class="sbox"><div class="row" style="border:0;padding:0;background:none">${av(u)}<div class="grow"><b>${esc(u.name||u.id)}</b><br><small>@${esc(u.id)}${pv(u).phone?" · 📱 "+esc(pv(u).phone):""}</small><br><small>✉️ ${esc(pv(u).email||"no email saved yet")}</small></div><button class="btn sm" id="sx">✕</button></div>
   <p style="margin:8px 0"><span class="chip">${u.d||0}/60 days</span><span class="chip">${u.x||0} XP</span><span class="chip">${u.ax||0} assign XP</span><span class="chip">${fc.a[u.id]||0} followers</span><span class="chip">${fc.b[u.id]||0} following</span><span class="chip">${u.vis==="private"?"Private":"Public"}</span>${u.suspended?'<span class="chip bad">Suspended</span>':""}</p>
   <small>Joined ${u.ts?new Date(u.ts).toLocaleString():"?"}</small>
   <div class="row" style="margin-top:10px"><input readonly value="${esc(u.uid)}" onclick="this.select()"><button class="btn sm" data-a="copy" data-v="${esc(u.uid)}">Copy user ID</button></div>
@@ -198,6 +199,7 @@ const A={
   await run(()=>updateDoc(doc(db,"comments",c.id),{t:v.t.trim()}),"Comment updated");log("edited a comment by","@"+c.h)},
  async editst(d){const s=D.stories.find(x=>x.id===d.id);if(!s)return;const v=await form("Edit story",[{k:"t",l:"Text",t:"area",v:s.t||"",max:300}]);if(!v)return;
   await run(()=>updateDoc(doc(db,"stories",s.id),{t:v.t.trim()}),"Story updated");log("edited a story by","@"+s.h)},
+ async pwreset(d){const u=byUid(d.u);if(!u)return;const em=pv(u).email;if(!em){toast("No email saved for this user yet. It is saved the next time they open the app.",1);return}if(!confirm("Send a password reset email to "+em+"?"))return;const ok=await run(()=>sendPasswordResetEmail(auth,em),"Reset email sent to "+em);if(ok)log("sent password reset email","@"+u.id)},
  async edituser(d){const u=byUid(d.u);if(!u)return;const v=await form("Edit profile @"+u.id,[{k:"name",l:"Name",v:u.name||"",max:40},{k:"bio",l:"Bio",t:"area",v:u.bio||"",max:160},{k:"vis",l:"Profile visibility",t:"sel",o:["public","followers","private"],v:u.vis||"public"},{k:"d",l:"Days done (0 to 60)",t:"num",v:u.d||0,min:0,max:60},{k:"x",l:"XP",t:"num",v:u.x||0,min:0,max:1000000},{k:"ax",l:"Assign XP",t:"num",v:u.ax||0,min:0,max:1000000},{k:"rd",l:"Reset phone lock (allow a new phone)",t:"chk"},{k:"rp",l:"Remove profile photo",t:"chk"}]);if(!v)return;
   const up={name:v.name.trim()||u.id,bio:v.bio.trim(),vis:v.vis,d:Math.max(0,Math.min(60,Math.round(v.d)||0)),x:Math.max(0,Math.round(v.x)||0),ax:Math.max(0,Math.round(v.ax)||0)};if(v.rp)up.photo="";if(v.rd)up.dev="";
   await run(()=>updateDoc(doc(db,"users",u.uid),up),"Profile updated");log("edited profile of","@"+u.id)},
@@ -213,7 +215,7 @@ const A={
  copy(d){navigator.clipboard&&navigator.clipboard.writeText(d.v).then(()=>toast("Copied"),()=>toast("Select the text and copy it",1))},
  pg(d){st.pg=Math.max(0,st.pg+ +d.d);fill()},
  ct(d){st.ct=d.v;st.q="";go()},
- csv(){const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"',fc=fcounts();dl("cforge-users.csv",[["id","name","mobile","uid","days_done","xp","visibility","joined","suspended","followers","following"]].concat(D.users.map(u=>[u.id,u.name,String(u.phone||"").replace(/[^0-9]/g,""),u.uid,u.d||0,u.x||0,u.vis||"public",u.ts?new Date(u.ts).toISOString():"",u.suspended?"yes":"no",fc.a[u.id]||0,fc.b[u.id]||0])).map(r=>r.map(q).join(",")).join("\n"),"text/csv")},
+ csv(){const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"',fc=fcounts();dl("cforge-users.csv",[["id","name","email","mobile","uid","days_done","xp","visibility","joined","suspended","followers","following"]].concat(D.users.map(u=>[u.id,u.name,String(pv(u).email).replace(/^[=+\-@\t\r]+/,""),String(pv(u).phone).replace(/[^0-9]/g,""),u.uid,u.d||0,u.x||0,u.vis||"public",u.ts?new Date(u.ts).toISOString():"",u.suspended?"yes":"no",fc.a[u.id]||0,fc.b[u.id]||0])).map(r=>r.map(q).join(",")).join("\n"),"text/csv")},
  jsonp(){dl("cforge-posts.json",JSON.stringify(D.posts,null,2),"application/json")}};
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&A[b.dataset.a])A[b.dataset.a](b.dataset,b);if(e.target.id==="sheet")$("#sheet").classList.remove("on")});
 /* ---------- exams & reels ---------- */
