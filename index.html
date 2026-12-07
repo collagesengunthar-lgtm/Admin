@@ -77,7 +77,7 @@ main{padding:20px;max-width:1100px}
 <div id="app" class="app" hidden>
   <aside id="side">
     <div class="logo"><span class="cyl cyl-s" aria-hidden="true" style="vertical-align:middle;margin-right:6px"></span>CForge<small>Cyber Intelligence · Admin panel</small></div>
-    <a href="#dash">📊 Dashboard</a><a href="#users">👥 Users</a><a href="#comm">💬 Community</a><a href="#reel">🎬 Post a reel</a><a href="#smat">📘 Study materials</a><a href="#exams">📝 Exams</a><a href="#asg">📚 Assignments</a><a href="#log">🧾 Activity log</a><a href="#set">⚙️ Settings</a>
+    <a href="#dash">📊 Dashboard</a><a href="#users">👥 Users</a><a href="#comm">💬 Community</a><a href="#reel">🎬 Post a reel</a><a href="#smat">📘 Study materials</a><a href="#exams">📝 Exams</a><a href="#asg">📚 Assignments</a><a href="#msg">📣 Send message</a><a href="#log">🧾 Activity log</a><a href="#set">⚙️ Settings</a>
     <div class="sp"></div><button class="btn" id="so2">Sign out</button>
   </aside>
   <div>
@@ -345,7 +345,7 @@ async function asForm(a){const othersCounted=D.asg.filter(x=>x.count!==false&&(!
  const rd=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]||"");r.onerror=()=>rej(new Error("Could not read "+f.name));r.readAsDataURL(f)});
  const ok=await run(async()=>{const aref=a?doc(db,"assignments",a.id):doc(collection(db,"assignments")),files=v.files.keep.slice();
   for(const f of addF){const fr=doc(collection(db,"assignmentFiles"));await setDoc(fr,{name:f.name,mime:f.type||"application/octet-stream",size:f.size,data:await rd(f),ts:Date.now()});files.push({id:fr.id,name:f.name,size:f.size})}
-  data.files=files;await setDoc(aref,data);
+  data.files=files;await setDoc(aref,data);if(!a&&data.status==="live")await sendN(D.users.map(u=>u.uid).filter(x=>x&&x!==me.uid),"asg",data.title+" · up to "+data.max+" XP","asg-"+aref.id);
   if(a&&(a.count!==false)!==data.count){const us=[...new Set(D.subs.filter(s=>s.asg===a.id&&s.graded).map(s=>s.uid))];for(const u of us)await updateDoc(doc(db,"users",u),{ax:axOf(u,null,{id:a.id,count:data.count})})}
   const gone=((a&&a.files)||[]).filter(o=>!files.some(n=>n.id===o.id));for(const g of gone)await deleteDoc(doc(db,"assignmentFiles",g.id))},addF.length?"Assignment saved with files":"Assignment saved");if(ok)log(a?"edited assignment":"created assignment",data.title)}
 Object.assign(A,{
@@ -369,7 +369,7 @@ Object.assign(A,{
   $("#sheet").classList.add("on");$("#sx").onclick=()=>$("#sheet").classList.remove("on");
   $("#gs").onclick=async()=>{const raw=$("#gx").value,xp=Math.round(Number(raw));if(raw===""||!(xp>=0&&xp<=a.max)){toast("Enter XP from 0 to "+a.max,1);return}
    const fb=$("#gf").value.trim(),tot=axOf(s.uid,s.id)+(counts(s.asg)?xp:0);
-   const ok=await run(async()=>{await updateDoc(doc(db,"submissions",s.id),{xp,fb,vd:$("#gv").value,graded:true,gradedTs:Date.now()});await updateDoc(doc(db,"users",s.uid),{ax:tot})},"Grade saved");
+   const ok=await run(async()=>{await updateDoc(doc(db,"submissions",s.id),{xp,fb,vd:$("#gv").value,graded:true,gradedTs:Date.now()});await updateDoc(doc(db,"users",s.uid),{ax:tot});await sendN([s.uid],"grade",(s.asgTitle||a.title||"Assignment")+": "+xp+"/"+a.max+" marks"+(fb?" · "+snip(fb,80):""),"asg-"+s.asg)},"Grade saved");
    if(ok){log("graded "+xp+"/"+a.max+" for","@"+s.h+" ("+s.asgTitle+")");$("#sheet").classList.remove("on")}};
   $("#gd").onclick=async()=>{if(!await ask("Allow resubmit?","This submission and its grade are deleted so the learner can submit again.","Delete",true))return;
    const ok=await run(async()=>{await deleteDoc(doc(db,"submissions",s.id));await updateDoc(doc(db,"users",s.uid),{ax:axOf(s.uid,s.id)})},"Submission removed");if(ok){log("allowed resubmit for","@"+s.h);$("#sheet").classList.remove("on")}}},
@@ -382,9 +382,37 @@ asxlsx(d){const a=D.asg.find(x=>x.id===d.id);if(!a)return;const sh=asSheet(a);if
   dl("assignment-"+String(a.title).replace(/\W+/g,"-")+"-programs.csv","\uFEFF"+csvText([PH].concat(R)),"text/csv;charset=utf-8");toast("CSV downloaded ("+R.length+" programs)");log("exported CSV",a.title)},
  ascsvall(){const R=asOrder().flatMap(progRows);if(!R.length){toast("No submissions yet",1);return}
   dl("all-assignments-"+stamp()+".csv","\uFEFF"+csvText([PH].concat(R)),"text/csv;charset=utf-8");toast("CSV downloaded ("+R.length+" programs)");log("exported CSV","all assignments")}});
-V.asg={t:"Assignments",shell:()=>'<div class="tools"><button class="btn pr" data-a="newas">+ Create assignment</button><button class="btn" data-a="asxlsxall">📊 Export all (Excel)</button><button class="btn" data-a="ascsvall">📄 Export all (CSV)</button></div><div id="body"></div>',
+V.asg={t:"Assignments",shell:()=>'<div class="tools"><button class="btn pr" data-a="newas">+ Create assignment</button><button class="btn" data-a="asxlsxall">📊 Export all (Excel)</button><button class="btn" data-a="ascsvall">📄 Export all (CSV)</button><button class="btn" data-a="xpxl">👥 Users XP (Excel)</button></div><div id="body"></div>',
  fill(){const L=D.asg.slice().sort((a,b)=>(b.ts||0)-(a.ts||0));$("#body").innerHTML=L.length?L.map(a=>{const SB=D.subs.filter(s=>s.asg===a.id),pend=SB.filter(s=>!s.graded).length;
   return `<div class="row"><div class="grow"><b>${esc(a.title)}</b> <span class="chip ${a.status==="live"?"ok":"bad"}">${a.status==="live"?"Live":"Closed"}</span><br><small>${a.type==="text"?"Text answer":"C code"} · up to ${a.max} XP${" · "+(a.nans||5)+" answer"+((a.nans||5)>1?"s":"")} · ${a.count!==false?"counts to Assign XP":"practice only"}${a.due?" · due "+new Date(a.due).toLocaleDateString():""} · ${(a.files&&a.files.length)?a.files.length+" file"+(a.files.length>1?"s":"")+" · ":""}${SB.length} submitted · ${pend} to review</small></div><div class="acts"><button class="btn sm" data-a="assub" data-id="${esc(a.id)}">Submissions${pend?" ("+pend+")":""}</button><button class="btn sm" data-a="asedit" data-id="${esc(a.id)}">Edit</button><button class="btn sm" data-a="astog" data-id="${esc(a.id)}">${a.status==="live"?"Close":"Go live"}</button><button class="btn sm dg" data-a="asdel" data-id="${esc(a.id)}">Delete</button></div></div>`}).join(""):empty("No assignments yet. Tap Create assignment. Live assignments appear on every learner’s Community page.")}};
+/* ---------- XP boards, exports, notifications ---------- */
+const cAsg=()=>D.asg.filter(a=>a.count!==false);
+const THR=()=>{try{return Math.max(0,+(localStorage.getItem("cf_thr")||600))}catch(e){return 600}};
+const uStat=u=>{const ids=new Set(D.subs.filter(s=>s.uid===u.uid).map(s=>s.asg)),c=cAsg(),miss=c.filter(a=>!ids.has(a.id));return{u,done:c.length-miss.length,total:c.length,miss,graded:D.subs.filter(s=>s.uid===u.uid&&s.graded&&counts(s.asg)).length,xp:axOf(u.uid)}};
+const byXp=(a,b)=>b.xp-a.xp||String(a.u.name||a.u.id).localeCompare(String(b.u.name||b.u.id));
+const needOf=()=>{const t=THR();return D.users.map(uStat).filter(x=>x.miss.length||x.xp<t).sort((a,b)=>a.xp-b.xp)};
+const XW=[5,24,18,26,15,12,12,34,9,12,10,20];
+const xpRows=T=>{const t=THR();return[["No","Name","ID","Email","Mobile","Assignments finished","Assignments total","Not submitted (names)","Graded","Assignment XP","Target XP","Status"]].concat(T.map((x,i)=>{const p=pv(x.u);return[i+1,x.u.name||"",x.u.id||"",p.email,p.phone,x.done,x.total,x.miss.map(a=>a.title).join(", "),x.graded,x.xp,t,x.miss.length?"Missing assignments":x.xp<t?"Below target":"On track"]}))};
+async function sendN(uids,type,t,h){const ts=Date.now(),L=[...new Set(uids)].filter(Boolean);for(let i=0;i<L.length;i+=400){const b=writeBatch(db);L.slice(i,i+400).forEach(u=>b.set(doc(collection(db,"notifs")),{toUid:u,fromUid:me.uid,from:"admin",type,t,h:h||"",ts,read:false}));await b.commit()}return L.length}
+const boardRow=(x,m)=>`<div class="row">${av(x.u)}<div class="grow"><b>${esc(x.u.name||x.u.id)}</b><br><small>@${esc(x.u.id)} · ${x.done}/${x.total} assignments submitted${m&&x.miss.length?" · missing: "+esc(x.miss.map(a=>a.title).join(", ")):""}</small></div><span class="chip ${x.xp>=THR()?"ok":"bad"}">${x.xp} XP</span></div>`;
+function dashBoards(){const thr=THR(),need=needOf(),all=D.users.map(uStat).sort(byXp);
+ return `<div class="panel" style="margin-bottom:16px"><h3>🎯 Need attention <span class="chip bad">${need.length}</span></h3><p class="msg" style="margin-bottom:10px">Learners who have not submitted every assignment, or have under <input id="thr" type="number" min="0" value="${thr}" style="width:90px;display:inline-block;min-height:34px"> Assignment XP.</p>
+ <div class="tools"><button class="btn sm" data-a="needxl">📊 Export Excel</button><button class="btn sm" data-a="needmsg">📣 Send reminder</button></div>
+ <div style="max-height:460px;overflow:auto">${need.length?need.map(x=>boardRow(x,true)).join(""):empty("Everyone is on track 🎉")}</div></div>
+ <div class="panel"><h3>🏆 Assignment XP board <span class="chip">${all.length} learners</span></h3><div class="tools"><button class="btn sm" data-a="xpxl">📊 Export all users (Excel)</button></div>
+ <div style="max-height:520px;overflow:auto">${all.length?all.map(x=>boardRow(x,false)).join(""):empty("No learners yet")}</div></div>`}
+{const f0=V.dash.fill;V.dash.fill=function(){f0.call(this);const b=$("#body");if(!b)return;b.insertAdjacentHTML("beforeend",dashBoards());const t=$("#thr");if(t)t.onchange=()=>{try{localStorage.setItem("cf_thr",String(Math.max(0,+t.value||0)))}catch(e){}fill()}}}
+V.msg={t:"Send message",shell:()=>`<div class="panel"><h3>📣 Message to learners</h3><p class="msg" style="margin-bottom:10px">Appears in each learner’s 🔔 notifications. New assignments and marks are sent automatically.</p><label class="fl">Send to<select id="mt"><option value="all">All learners</option><option value="need">Learners who need attention</option><option value="one">One learner (type the @id)</option></select></label><label class="fl" id="mow" hidden>Learner ID<input id="mo" placeholder="@id" autocapitalize="off"></label><label class="fl">Message<textarea id="mx" rows="4" maxlength="300" placeholder="Write your message…"></textarea></label><button class="btn pr" data-a="sendmsg">Send</button></div>`,
+ bind(){$("#mt").onchange=e=>{$("#mow").hidden=e.target.value!=="one"}},fill(){}};
+Object.assign(A,{
+ xpxl(){const T=D.users.map(uStat).sort(byXp);if(!T.length){toast("No learners yet",1);return}dl("users-assignment-xp-"+stamp()+".xlsx",xlsxBlob([{name:"All users",rows:xpRows(T),w:XW},{name:"Need attention",rows:xpRows(T.filter(x=>x.miss.length||x.xp<THR())),w:XW}]),XLS);toast("Excel downloaded ("+T.length+" users)");log("exported Excel","users assignment XP")},
+ needxl(){const T=needOf();if(!T.length){toast("Nobody needs attention",1);return}dl("need-attention-"+stamp()+".xlsx",xlsxBlob([{name:"Need attention",rows:xpRows(T),w:XW}]),XLS);toast("Excel downloaded ("+T.length+" users)");log("exported Excel","learners needing attention")},
+ async needmsg(){const T=needOf();if(!T.length){toast("Nobody needs attention",1);return}const t=THR();if(!await ask("Send reminder?",T.length+" learner(s) will get a notification to finish their assignments (target "+t+" XP).","Send"))return;
+  const ok=await run(()=>sendN(T.map(x=>x.u.uid),"remind","Please submit all assignments. Target: "+t+" Assignment XP.","home"),"Reminder sent to "+T.length+" learner(s)");if(ok)log("sent reminder to",T.length+" learner(s)")},
+ async sendmsg(){const t=$("#mx").value.trim(),w=$("#mt").value;if(!t){toast("Write a message first",1);return}let U=[];
+  if(w==="all")U=D.users.filter(u=>u.uid!==me.uid);else if(w==="need")U=needOf().map(x=>x.u);else{const h=$("#mo").value.trim().replace(/^@/,"").toLowerCase(),u=D.users.find(x=>String(x.id||"").toLowerCase()===h);if(!u){toast("No learner with that ID",1);return}U=[u]}
+  if(!U.length){toast("No learners to send to",1);return}if(!await ask("Send message?","Send to "+U.length+" learner(s):\n"+snip(t,120),"Send"))return;
+  const ok=await run(()=>sendN(U.map(u=>u.uid),"msg",t,""),"Sent to "+U.length+" learner(s)");if(ok){$("#mx").value="";log("sent a message to",U.length+" learner(s)")}}});
 /* ---------- router & auth ---------- */
 function go(){const h=(location.hash||"#dash").slice(1);view=V[h]?h:"dash";$("#main").innerHTML=V[view].shell();V[view].bind&&V[view].bind();V[view].fill();$("#ttl").textContent=V[view].t;
  document.querySelectorAll("aside a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+view));$("#side").classList.remove("open")}
