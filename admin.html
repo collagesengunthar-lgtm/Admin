@@ -54,6 +54,12 @@ main{padding:20px;max-width:1100px}
 #enter{overflow-y:auto;justify-content:safe center}
 @media(max-height:820px){.cyl-xl{width:78px;height:78px}.hero-ph{width:150px;height:150px}.nm{font-size:2rem}}
 </style>
+<style id="cf-ld">
+.cf-ld{position:relative!important;color:transparent!important;-webkit-text-fill-color:transparent!important;pointer-events:none!important;cursor:wait!important}
+.cf-ld>*{visibility:hidden}
+.cf-ld::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:cfsp .7s linear infinite;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
+@keyframes cfsp{to{transform:rotate(360deg)}}
+</style>
 </head>
 <body>
 
@@ -112,7 +118,7 @@ const show=n=>["boot","login","deny","app"].forEach(x=>$("#"+x).hidden=x!==n);
 const av=u=>u&&u.photo&&/^(data:image\/|https:\/\/)/.test(u.photo)?`<img class="av" src="${esc(u.photo)}" alt="">`:`<span class="av">${esc(((u&&(u.name||u.id))||"?")[0].toUpperCase())}</span>`;
 const byUid=id=>D.users.find(u=>u.uid===id),byId=h=>D.users.find(u=>u.id===h);
 const ask=(t,m,ok="Confirm",danger)=>new Promise(r=>{const o=$("#modal");o.innerHTML=`<div class="mbox" role="dialog"><h3>${esc(t)}</h3><p>${esc(m)}</p><div class="row"><button class="btn" id="mn">Cancel</button><button class="btn ${danger?"dg":"pr"}" id="my">${esc(ok)}</button></div></div>`;o.classList.add("on");$("#mn").onclick=()=>{o.classList.remove("on");r(false)};$("#my").onclick=()=>{o.classList.remove("on");r(true)}});
-const run=async(fn,ok)=>{try{await fn();toast(ok);return true}catch(e){toast(e.code==="permission-denied"?"Permission denied. Publish the new rules and check your admin access.":(e.message||"Something went wrong"),1);return false}};
+const run=async(fn,ok)=>{const lb=window.__lb&&Date.now()-window.__lt<120000?window.__lb:null;window.__lb=null;if(lb){lb.classList.add("cf-ld");lb.disabled=true}try{await fn();toast(ok);return true}catch(e){toast(e.code==="permission-denied"?"Permission denied. Publish the new rules and check your admin access.":(e.message||"Something went wrong"),1);return false}finally{if(lb){lb.classList.remove("cf-ld");lb.disabled=false}}};
 const sel=new Set();
 const updBar=()=>{const b=$("#bulk");if(!b)return;b.hidden=!(sel.size&&st.ct==="posts");const c=$("#bc");if(c)c.textContent=sel.size+" selected"};
 const form=(t,fs,ok="Save")=>new Promise(r=>{const o=$("#modal");o.innerHTML=`<form class="mbox" id="ff"><h3>${esc(t)}</h3>${fs.map(f=>`<label class="fl">${esc(f.l)}${f.t==="files"?`<input type="file" name="${f.k}" multiple style="margin-top:6px"><div class="fx" data-k="${f.k}"></div>`:f.t==="area"?`<textarea name="${f.k}" rows="5" maxlength="${f.max||1000}">${esc(f.v)}</textarea>`:f.t==="sel"?`<select name="${f.k}">${f.o.map(x=>`<option${x===f.v?" selected":""}>${esc(x)}</option>`).join("")}</select>`:f.t==="chk"?`<input type="checkbox" name="${f.k}"${f.v?" checked":""}>`:`<input name="${f.k}" type="${f.t==="num"?"number":f.t==="date"?"date":"text"}" value="${esc(f.v)}"${f.t==="num"?` min="${f.min}" max="${f.max}"`:` maxlength="${f.max||200}"`}>`}</label>`).join("")}<div class="row"><button type="button" class="btn" id="fn">Cancel</button><button class="btn pr">${esc(ok)}</button></div></form>`;o.classList.add("on");
@@ -268,7 +274,7 @@ const A={
  ct(d){st.ct=d.v;st.q="";go()},
  csv(){const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"',fc=fcounts();dl("cforge-users.csv",[["id","name","email","mobile","uid","days_done","xp","visibility","joined","suspended","followers","following"]].concat(D.users.map(u=>[u.id,u.name,String(pv(u).email).replace(/^[=+\-@\t\r]+/,""),String(pv(u).phone).replace(/[^0-9]/g,""),u.uid,u.d||0,u.x||0,u.vis||"public",u.ts?new Date(u.ts).toISOString():"",u.suspended?"yes":"no",fc.a[u.id]||0,fc.b[u.id]||0])).map(r=>r.map(q).join(",")).join("\n"),"text/csv")},
  jsonp(){dl("cforge-posts.json",JSON.stringify(D.posts,null,2),"application/json")}};
-document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&A[b.dataset.a])A[b.dataset.a](b.dataset,b);if(e.target.id==="sheet")$("#sheet").classList.remove("on")});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&A[b.dataset.a]){window.__lb=b;window.__lt=Date.now();A[b.dataset.a](b.dataset,b)}if(e.target.id==="sheet")$("#sheet").classList.remove("on")});
 /* ---------- exams & reels ---------- */
 const parseQs=t=>{const out=[];String(t).split(/\n\s*\n/).forEach(b=>{const ls=b.split("\n").map(x=>x.trim()).filter(Boolean);if(!ls.length)return;const q={q:"",o:[],a:-1,e:""};
  ls.forEach(l=>{let m;if(m=l.match(/^([A-Da-d])[\).:]\s*(.+)$/)){let o=m[2].trim();const star=/\*\s*$/.test(o);if(star)o=o.replace(/\*\s*$/,"").trim();q.o.push(o);if(star)q.a=q.o.length-1}
